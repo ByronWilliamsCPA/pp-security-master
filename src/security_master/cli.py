@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import click
+from defusedxml.ElementTree import ParseError
 
 from security_master.balances.cli import balance, nightly_totals
 from security_master.classifier import (
@@ -183,11 +184,13 @@ def import_broker(
     try:
         service = IBKRFlexImportService(session)
         summary = service.import_from_file(file)
-    except ValueError as exc:
+    except (ValueError, ParseError) as exc:
         # A malformed record aborts the whole file before anything is saved.
         # Parser messages name the record type and attribute; the shared Flex
         # date and decimal helpers also echo the text they could not parse,
-        # which is never a valid amount.
+        # which is never a valid amount. ParseError (a file that is not
+        # well-formed XML) is a SyntaxError, not a ValueError; its message names
+        # only a line and column.
         msg = f"{file} was not imported (nothing was saved): {exc}"
         raise click.ClickException(msg) from exc
     finally:
@@ -466,11 +469,17 @@ def reconcile_positions_cmd(
         # empty and the reconciliation report would silently print nothing on a
         # second run. The snapshot is persisted regardless; reconciliation reads
         # the full table for each (account, report_date) the file names.
-        xml_content = Path(file).read_text(encoding="utf-8")
-        records = parse_ibkr_open_positions(xml_content)
-        summary = IBKRPositionsImportService(session).import_from_string(
-            xml_content, source_file=file
-        )
+        try:
+            xml_content = Path(file).read_text(encoding="utf-8")
+            records = parse_ibkr_open_positions(xml_content)
+            summary = IBKRPositionsImportService(session).import_from_string(
+                xml_content, source_file=file
+            )
+        except (ValueError, ParseError) as exc:
+            # Same contract as import-broker: a malformed file or record aborts
+            # before anything is saved, with a message instead of a traceback.
+            msg = f"{file} was not imported (nothing was saved): {exc}"
+            raise click.ClickException(msg) from exc
         scopes = sorted({(r.account_number, r.report_date) for r in records})
         click.echo(
             f"Imported {summary.positions} snapshot row(s) "
