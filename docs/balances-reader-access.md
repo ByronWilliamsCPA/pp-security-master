@@ -14,6 +14,16 @@ access to any other table, including the transactions, positions, and entity
 tables, and no write privilege of any kind. Tables added by later migrations
 stay hidden from it, because the scripts set no default privileges.
 
+The role is not granted `INSERT`, `UPDATE`, `DELETE`, or `TRUNCATE` on any table,
+and cannot create tables in `public`. It does keep two PostgreSQL defaults that
+the scripts do not change: `CONNECT` and `TEMP` on the database are granted to
+`PUBLIC`, so the reader can connect to other databases on the cluster (where it
+sees no tables unless they grant it access) and can create session-local
+temporary tables. A real PostgreSQL 17 run confirmed this; see
+[the real-database run](balances-real-database-run-2026-12-12.md). To remove the
+temporary-table right, run `REVOKE TEMP ON DATABASE <db-name> FROM PUBLIC;` as a
+superuser, knowing it affects every role that has no direct grant.
+
 The table holds balance values, so treat the reader's credentials as sensitive.
 
 ## Create the roles (operator, once)

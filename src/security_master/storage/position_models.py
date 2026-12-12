@@ -28,7 +28,8 @@ class PositionSnapshotBase(Base):
 
     # Security identification (provider-agnostic subset).
     security_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    symbol: Mapped[str | None] = mapped_column(String(20), index=True)
+    # 32 wide: an OCC option symbol is 21 characters (IBKR pads the root to six).
+    symbol: Mapped[str | None] = mapped_column(String(32), index=True)
     isin: Mapped[str | None] = mapped_column(String(12), index=True)
     cusip: Mapped[str | None] = mapped_column(String(9))
 

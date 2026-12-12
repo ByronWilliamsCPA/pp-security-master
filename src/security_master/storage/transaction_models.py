@@ -33,7 +33,8 @@ class TransactionBase(Base):
 
     # Security identification
     security_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    symbol: Mapped[str | None] = mapped_column(String(20), index=True)
+    # 32 wide: an OCC option symbol is 21 characters (IBKR pads the root to six).
+    symbol: Mapped[str | None] = mapped_column(String(32), index=True)
     isin: Mapped[str | None] = mapped_column(String(12), index=True)
     cusip: Mapped[str | None] = mapped_column(String(9), index=True)
 
@@ -132,7 +133,7 @@ class InteractiveBrokersTransaction(TransactionBase):
     strike: Mapped[Decimal | None] = mapped_column(Numeric(12, 4))
     expiry: Mapped[date | None] = mapped_column(Date)
     put_call: Mapped[str | None] = mapped_column(String(1))  # P, C
-    underlying_symbol: Mapped[str | None] = mapped_column(String(20))
+    underlying_symbol: Mapped[str | None] = mapped_column(String(32))
 
     # IBKR fees breakdown
     ib_commission: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
@@ -285,6 +286,10 @@ class ConsolidatedTransaction(Base):
     )
     security_name: Mapped[str] = mapped_column(String(255), nullable=False)
     isin: Mapped[str | None] = mapped_column(String(12), index=True)
+    # Still 20 wide on purpose: the reporting views read this column, and
+    # PostgreSQL cannot retype a column a view uses. Widening it needs a
+    # migration that drops and recreates the views (see
+    # docs/balances-real-database-run-2026-12-12.md, remaining defects).
     symbol: Mapped[str | None] = mapped_column(String(20), index=True)
 
     # Portfolio Performance mapping
